@@ -10,7 +10,7 @@ repository = "https://github.com/ibra/beau"
 
 [workspace.dependencies]
 egui = { version = "0.37.0", default-features = false }
-eframe = { version = "0.37.0" }
+eframe = { version = "0.38.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
