@@ -1,8 +1,12 @@
 use egui::{
-    Align, CornerRadius, FontId, Id, Key, Layout, Margin, Order, Response, RichText, Stroke, Ui,
+    Align, CornerRadius, FontId, Id, Key, Layout, Margin, Order, Response, RichText, Sense, Stroke,
+    Ui, vec2,
 };
 
-use super::floating::{self, Floating, SurfaceStyle};
+use super::{
+    floating::{self, Floating, SurfaceStyle},
+    kbd::{KeyStyle, keys_width, paint_keys},
+};
 use crate::{
     behavior::{self, Placement, Side},
     motion, theme,
@@ -68,7 +72,8 @@ impl Tooltip {
         }
     }
 
-    /// A keyboard shortcut, shown muted after the text.
+    /// A keyboard shortcut, shown as keycaps after the text. Separate the
+    /// keys of a chord with `+`, as in `"Shift+F10"`.
     pub fn shortcut(mut self, shortcut: impl Into<String>) -> Self {
         self.shortcut = Some(shortcut.into());
         self
@@ -182,7 +187,6 @@ impl Tooltip {
             min_width: 0.0,
         };
         let label = FontId::new(12.0, typography::family(Weight::Medium));
-        let hint = FontId::new(12.0, typography::family(Weight::Regular));
         let max_width = t.controls.md * 10.0;
         floating.show(ctx, presence.t, |ui| {
             floating::surface(ui, &style, |ui| {
@@ -196,8 +200,11 @@ impl Tooltip {
                         .color(ink);
                     ui.label(text);
                     if let Some(shortcut) = &self.shortcut {
-                        let muted = ink.gamma_multiply(0.6);
-                        ui.label(RichText::new(shortcut).font(hint).color(muted));
+                        let keys = KeyStyle::inverted(&t, ink);
+                        let width = keys_width(ui.painter(), shortcut, &keys);
+                        let (rect, _) =
+                            ui.allocate_exact_size(vec2(width, keys.height), Sense::hover());
+                        paint_keys(ui.painter(), rect.left(), rect.center().y, shortcut, &keys);
                     }
                 });
             });

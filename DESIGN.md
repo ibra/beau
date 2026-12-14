@@ -8,7 +8,7 @@ beau is dense, precise and calm. It aims to look and feel right in anyone's app:
 3. **Shadows only on things that float**: popovers, dialogs and menus. They are tight and layered (a contact shadow plus an ambient one), never a big fuzzy glow. Floating surfaces are opaque: no translucency or backdrop blur, which egui's single render pass can't do properly and which reads poorly at this density.
 4. **Consistent radii:** 4 / 6 / 10px. Crisp, but not severe.
 5. **Density.** 13px base type, 28px controls (24 / 28 / 32), 36px list rows. Digits are tabular everywhere, so numbers, IDs and dates align.
-6. **Keyboard is first-class and visible.** Shortcuts appear as muted trailing hints (`New task  N`, `esc`). The focus ring is 2px with a 1px gap, in `focus_ring` (ink by default). Text inputs are the exception: their border turns `focus_ring` and a soft 3px halo at 16%, flush against the border, replaces the gap ring, so a focused field reads as one soft edge rather than a double outline.
+6. **Keyboard is first-class and visible.** Shortcuts appear as keycaps (`Kbd`) after the label, in menus, tooltips and dialog headers, with one cap per key of a chord. The exception is inside a button, where a keycap would read as a second control: there the shortcut is a muted trailing letter (`New task  N`). The focus ring is 2px with a 1px gap, in `focus_ring` (ink by default). Text inputs are the exception: their border turns `focus_ring` and a soft 3px halo at 16%, flush against the border, replaces the gap ring, so a focused field reads as one soft edge rather than a double outline.
 7. **Motion is quick and critically damped**, about 120–200ms. Things fade and drift 4–6px; nothing bounces or flies.
 8. **Light and dark follow the OS** by default (`beau::install`). Apps can force a mode with `beau::set_preference`.
 
@@ -84,8 +84,16 @@ Large sizes use Inter's *display* optical size, which gives tighter, sharper hea
 ### Floating content
 - **Placement:** next to the anchor by `behavior::place`. Content flips to the other side when it doesn't fit, and is clamped 8pt inside the window.
 - **Motion:** fades in on presence while drifting 4pt away from the anchor and scaling up from 97% about the edge that faces it; out the same way.
-- **Tooltip:** inverted, so it reads as a label rather than as floating UI: the text colour as the fill, 12px medium text in `surface_raised`, a shortcut hint in the same colour at 60%. 24pt tall, `radius.sm`, no hairline, no shadow, 6pt from the widget, above it by default. It shows after the pointer rests for 500ms (at once for 300ms after another tooltip hid), or on focus from Tab, and hides on press, on Escape and when something modal covers the widget.
+- **Tooltip:** inverted, so it reads as a label rather than as floating UI: the text colour as the fill, 12px medium text in `surface_raised`, a shortcut as 16pt keycaps washed with the text colour at 14%, the key at 75%. 24pt tall, `radius.sm`, no hairline, no shadow, 6pt from the widget, above it by default. It shows after the pointer rests for 500ms (at once for 300ms after another tooltip hid), or on focus from Tab, and hides on press, on Escape and when something modal covers the widget.
 - **Popover:** `surface_overlay`, a hairline, `radius.md`, the overlay shadow, 12pt padding, 4pt below its trigger. The trigger toggles it. While open it is modal: Tab stays inside, and the first click outside only closes it (the page doesn't react). Escape closes it, innermost first when popovers nest, and focus returns to where it was.
+
+### Menu
+- **Surface:** a Popover with 4pt padding, sized to its widest item. Context menus open at the pointer on right-click, or below the widget on the Menu key or Shift+F10.
+- **Items:** 28pt rows inset 6pt, sharing the Select row: an optional 16pt icon in `text_muted` (when any item has one, every label lines up after the slot), the label in 13px body text, and a trailing slot right-aligned at 6pt with 20pt keycaps for the shortcut or a check for a toggle.
+- **Highlight:** the single `surface_hover` wash at `radius.sm` that follows pointer and keys, as in Select.
+- **Destructive:** label and icon in `danger_text`, with the same neutral highlight. Put it last, after a separator.
+- **Separators:** a physical-pixel hairline with 4pt above and below. **Group labels:** 12px medium `text_subtle`, 24pt tall.
+- **Keyboard:** the first item has focus on open. Up, Down, Home and End move and wrap; typing jumps to the next item that starts with what was typed (repeating a letter cycles); Enter or Space activates and closes; Escape closes. Focus returns to the trigger, which stays highlighted while its menu is open.
 
 ### Select
 - **Trigger:** a 28pt field like `TextInput`: `surface_raised`, a 1pt `border_strong` outline, `radius.md`, the value in 13px body text (placeholder in `text_subtle`), a muted dot or icon before it, and up/down chevrons at the end. It fills the width by default and takes a label above. Hover and open add the hover wash; keyboard focus shows the standard ring.
