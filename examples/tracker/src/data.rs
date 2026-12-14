@@ -265,7 +265,7 @@ pub fn seed_tasks() -> Vec<Task> {
         ),
         t(
             21,
-            "Backdrop blur render pass",
+            "High-contrast theme pass",
             S::Backlog,
             P::None,
             0,

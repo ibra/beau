@@ -20,17 +20,3 @@ pub use gradient::{LinearGradient, gradient_rect};
 pub use icon::ICON_STROKE;
 pub(crate) use icon::{PathCmd, stroke_path};
 pub use shadow::{layered_shadow, shadow_margin};
-
-/// How a surface treats what lies behind it.
-///
-/// Only [`Backdrop::Opaque`] is implemented today; `Blur` is reserved so that
-/// backdrop blur can be added later without API churn.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub enum Backdrop {
-    /// Solid fill.
-    #[default]
-    Opaque,
-    /// Reserved: frosted glass with the given blur radius. Currently drawn as
-    /// [`Backdrop::Opaque`].
-    Blur(f32),
-}
