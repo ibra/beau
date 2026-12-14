@@ -1,6 +1,6 @@
 //! beau reference app: a small task tracker in the spirit of Linear.
 //!
-//! Native: `cargo run -p tracker [-- --dark] [--dialog] [--empty] [--stock [--no-beau]] [--screenshot out.png]`
+//! Native: `cargo run -p tracker [-- --dark] [--dialog] [--menu] [--empty] [--stock [--no-beau]] [--screenshot out.png]`
 //! Web:    `trunk serve` from this directory.
 
 mod app;
@@ -17,6 +17,8 @@ pub struct Options {
     pub dark: bool,
     /// Open the new-task dialog at startup.
     pub dialog: bool,
+    /// Open a task row's context menu at startup.
+    pub menu: bool,
     /// Start with no tasks (shows the empty state).
     pub empty: bool,
     /// Show the stock-widgets page: stock egui widgets next to beau components.
@@ -37,6 +39,7 @@ fn main() -> eframe::Result {
         match arg.as_str() {
             "--dark" => opts.dark = true,
             "--dialog" => opts.dialog = true,
+            "--menu" => opts.menu = true,
             "--empty" => opts.empty = true,
             "--stock" => opts.stock = true,
             "--no-beau" => opts.no_beau = true,

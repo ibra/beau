@@ -381,3 +381,108 @@ fn select_in_a_dialog_closes_before_the_dialog() {
     harness.run();
     assert!(!harness.state().0, "then Escape closes the dialog");
 }
+
+/// A focusable "Row" with a context menu: Edit, Duplicate, Delete. The
+/// state records the last item activated.
+fn menu_harness() -> Harness<'static, String> {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(360.0, 320.0))
+        .with_max_steps(64)
+        .with_context_setup(beau::install)
+        .build_ui_state(
+            |ui, last: &mut String| {
+                let _ = ui.button("Before");
+                let row = ui.button("Row");
+                beau::Menu::context(&row).show(ui.ctx(), |menu| {
+                    for label in ["Edit", "Duplicate"] {
+                        if menu.add(beau::MenuItem::new(label)).clicked() {
+                            *last = label.to_owned();
+                        }
+                    }
+                    menu.separator();
+                    let delete = beau::MenuItem::new("Delete").shortcut("Del").destructive();
+                    if menu.add(delete).clicked() {
+                        *last = "Delete".to_owned();
+                    }
+                });
+            },
+            String::new(),
+        );
+    harness.run();
+    harness
+}
+
+fn focused(harness: &Harness<'_, String>) -> String {
+    harness
+        .query_by(|node| node.is_focused())
+        .map(|n| n.accesskit_node().label().unwrap_or_default())
+        .unwrap_or_else(|| "<none>".to_owned())
+}
+
+#[test]
+fn menu_opens_on_right_click_and_activates_with_the_pointer() {
+    let mut harness = menu_harness();
+    assert!(harness.query_by_label("Edit").is_none());
+
+    harness.get_by_label("Row").click_secondary();
+    harness.run();
+    assert!(
+        harness.query_by_label("Edit").is_some(),
+        "right-click opens"
+    );
+    assert_eq!(focused(&harness), "Edit", "the first item has focus");
+
+    harness.get_by_label("Duplicate").click();
+    harness.run();
+    assert_eq!(harness.state(), "Duplicate");
+    assert!(
+        harness.query_by_label("Edit").is_none(),
+        "closes after a click"
+    );
+    assert_eq!(focused(&harness), "Row", "focus returns to the row");
+}
+
+#[test]
+fn menu_is_keyboard_operable_end_to_end() {
+    let mut harness = menu_harness();
+    harness.get_by_label("Row").focus();
+    harness.run();
+
+    harness.key_press_modifiers(egui::Modifiers::SHIFT, Key::F10);
+    harness.run();
+    assert_eq!(focused(&harness), "Edit", "Shift+F10 opens it");
+
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    assert_eq!(focused(&harness), "Duplicate");
+    harness.key_press(Key::End);
+    harness.run();
+    assert_eq!(focused(&harness), "Delete", "the separator is skipped");
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    assert_eq!(focused(&harness), "Edit", "wraps around");
+
+    // Type-ahead.
+    harness.event(egui::Event::Text("d".to_owned()));
+    harness.run();
+    assert_eq!(focused(&harness), "Duplicate");
+    harness.event(egui::Event::Text("d".to_owned()));
+    harness.run();
+    assert_eq!(focused(&harness), "Delete", "the same letter cycles");
+
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state(), "Delete");
+    assert!(harness.query_by_label("Edit").is_none());
+    assert_eq!(focused(&harness), "Row");
+
+    // The Menu key opens it too, and Escape closes without activating.
+    harness.key_press(Key::Menu);
+    harness.run();
+    assert_eq!(focused(&harness), "Edit");
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.query_by_label("Edit").is_none());
+    assert_eq!(harness.state(), "Delete");
+    assert_eq!(focused(&harness), "Row");
+}

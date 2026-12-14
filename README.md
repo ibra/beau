@@ -43,7 +43,7 @@ designed together.
 - **Motion.** Frame-rate-independent springs and *presence*: elements and list
   rows animate out after you stop drawing them. Nothing repaints while idle.
 - **Components.** `Button`, `TextInput`, `Select`, `Checkbox`, `Switch`,
-  `Slider`, `Card`, `Dialog`, `Popover`, `Tooltip`, `Icon` and `Kbd`, with more
+  `Slider`, `Card`, `Dialog`, `Popover`, `Menu`, `Tooltip`, `Icon` and `Kbd`, with more
   on the [roadmap](https://github.com/ibra/beau/milestones).
 - **Stock widgets too.** `beau::install` restyles egui's own buttons,
   checkboxes, radios, sliders, combo boxes, drag values, text edits, menus,

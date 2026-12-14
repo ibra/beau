@@ -3,7 +3,10 @@ use egui::{
     Ui, Widget, WidgetInfo, accesskit::Role, pos2, vec2,
 };
 
-use super::Popover;
+use super::{
+    Popover,
+    list_row::{Lead, ListRow, Trailing},
+};
 use crate::{
     Icon,
     behavior::{self, ListNav},
@@ -11,40 +14,6 @@ use crate::{
     tokens::Weight,
     typography,
 };
-
-/// What sits before an option's label.
-#[derive(Clone, Copy)]
-pub(crate) enum Lead {
-    None,
-    Dot(Color32),
-    Icon(Icon),
-}
-
-impl Lead {
-    /// Paint it centred in a slot of `size` at `center`.
-    pub(crate) fn paint(
-        self,
-        painter: &egui::Painter,
-        center: egui::Pos2,
-        size: f32,
-        ink: Color32,
-    ) {
-        match self {
-            Self::None => {}
-            Self::Dot(color) => {
-                painter.circle_filled(center, 3.5, color);
-            }
-            Self::Icon(icon) => {
-                let color = icon.explicit_color().unwrap_or(ink);
-                icon.paint_at(painter, center, icon.explicit_size().unwrap_or(size), color);
-            }
-        }
-    }
-
-    fn is_some(self) -> bool {
-        !matches!(self, Self::None)
-    }
-}
 
 struct SelectOption<T> {
     value: T,
@@ -216,7 +185,7 @@ impl<T: PartialEq + Clone> Select<'_, T> {
                 let natural = self
                     .options
                     .iter()
-                    .map(|o| option_width(ui, o, lead_any))
+                    .map(|o| row(o, false, lead_any, &t).width(ui, true))
                     .fold(0.0, f32::max);
                 ui.set_width(natural.max(rect.width() - 2.0 * t.space.xs));
                 ScrollArea::vertical()
@@ -229,11 +198,20 @@ impl<T: PartialEq + Clone> Select<'_, T> {
                         let appeared =
                             !ui.is_sizing_pass() && behavior::just_appeared(ui.ctx(), list_id);
                         let mut nav = ListNav::new(ui.ctx(), list_id);
+                        let width = ui.available_width();
                         for (i, option) in self.options.iter().enumerate() {
                             let chosen = chosen == Some(i);
-                            let focus = chosen && appeared;
-                            let row = option_row(ui, &mut nav, i, option, chosen, focus, lead_any);
-                            if row.clicked() {
+                            let mut row = row(option, chosen, lead_any, &t);
+                            row.focus = chosen && appeared;
+                            let info = || {
+                                WidgetInfo::selected(
+                                    Role::ListBoxOption,
+                                    true,
+                                    chosen,
+                                    &option.label,
+                                )
+                            };
+                            if row.show(ui, &mut nav, i, width, info).clicked() {
                                 picked = Some(i);
                             }
                         }
@@ -334,84 +312,25 @@ impl<T: PartialEq + Clone> Select<'_, T> {
     }
 }
 
-/// One option in the list: a 28pt row, highlighted while it has keyboard
-/// focus, which follows the pointer.
-fn option_row<T>(
-    ui: &mut Ui,
-    nav: &mut ListNav,
-    i: usize,
-    option: &SelectOption<T>,
+/// The list row for an option.
+fn row<'a, T>(
+    option: &'a SelectOption<T>,
     chosen: bool,
-    focus: bool,
     lead_any: bool,
-) -> Response {
-    let t = theme(ui);
-    let c = &t.colors;
-    let sense = nav.sense(i);
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), t.controls.md), sense);
-    response.widget_info(|| WidgetInfo::selected(Role::ListBoxOption, true, chosen, &option.label));
-    if focus {
-        response.request_focus();
+    t: &crate::Theme,
+) -> ListRow<'a> {
+    ListRow {
+        label: &option.label,
+        lead: option.lead,
+        lead_slot: lead_any,
+        trailing: if chosen {
+            Trailing::Check
+        } else {
+            Trailing::None
+        },
+        ink: t.colors.text,
+        lead_ink: t.colors.text_muted,
+        focus: false,
+        typeahead: false,
     }
-    // The highlight follows the pointer as well as the keys.
-    if response.hovered() && ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO) {
-        response.request_focus();
-    }
-    let focused = nav.item(ui, i, &response);
-    let ctx = ui.ctx();
-    let wash = motion::toggle(ctx, response.id.with("beau.wash"), focused, t.motion.fast);
-
-    let p = ui.painter().clone();
-    if wash > 0.0 {
-        p.rect_filled(
-            rect,
-            CornerRadius::same(t.radius.sm),
-            c.surface_hover.gamma_multiply(wash),
-        );
-    }
-    // With the list's padding, labels and checks line up with the trigger's
-    // label and chevrons.
-    let pad = t.space.sm;
-    let slot = t.controls.icon;
-    let cy = rect.center().y;
-    let mut x = rect.left() + pad;
-    if lead_any {
-        option
-            .lead
-            .paint(&p, pos2(x + slot / 2.0, cy), slot, c.text_muted);
-        x += slot + t.space.sm;
-    }
-    let galley = p.layout_no_wrap(option.label.clone(), t.type_scale.body.font_id(), c.text);
-    let check = t.controls.icon - 2.0;
-    p.galley(pos2(x, cy - galley.size().y / 2.0), galley, c.text);
-    if chosen {
-        icons::CHECK.paint_at(
-            &p,
-            pos2(rect.right() - pad - check / 2.0, cy),
-            check,
-            c.text,
-        );
-    }
-    response
-}
-
-/// The width an option's row needs: padding, lead, label, and room for the
-/// check on every row, so the widest label never sits under it.
-fn option_width<T>(ui: &Ui, option: &SelectOption<T>, lead_any: bool) -> f32 {
-    let t = theme(ui);
-    let label = ui
-        .painter()
-        .layout_no_wrap(
-            option.label.clone(),
-            t.type_scale.body.font_id(),
-            Color32::PLACEHOLDER,
-        )
-        .size()
-        .x;
-    let lead = if lead_any {
-        t.controls.icon + t.space.sm
-    } else {
-        0.0
-    };
-    2.0 * t.space.sm + lead + label + t.space.xl + t.controls.icon - 2.0
 }

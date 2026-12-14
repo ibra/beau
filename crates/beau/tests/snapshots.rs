@@ -10,8 +10,8 @@
 //! diff in git. See CONTRIBUTING.md › Snapshot tests.
 
 use beau::{
-    Button, Card, Dialog, Popover, Select, Size, TextInput, Tooltip, components::Kbd,
-    tokens::TextRole,
+    Button, Card, Dialog, Menu, MenuItem, Popover, Select, Size, TextInput, Tooltip,
+    components::Kbd, tokens::TextRole,
 };
 use egui::{Color32, Theme, Ui, Vec2, accesskit::Role, vec2};
 use egui_kittest::{Harness, SnapshotOptions, SnapshotResults, kittest::Queryable};
@@ -622,6 +622,47 @@ fn select() {
                             .option(1, "Design"),
                     );
                 });
+            });
+        },
+        |_| {},
+    );
+}
+
+#[test]
+fn menu() {
+    snapshot_both_with(
+        // A fixed viewport: the open menu is an Area.
+        "menu",
+        Some(vec2(320.0, 300.0)),
+        &SnapshotOptions::new().threshold(DIALOG_THRESHOLD),
+        |ui| {
+            let trigger = ui.add(Button::icon_only(beau::icons::ELLIPSIS, "Actions").ghost());
+            let menu = Menu::new(&trigger);
+            if ui.ctx().cumulative_pass_nr() == 0 {
+                Popover::set_open(ui.ctx(), menu.id(), true);
+            }
+            menu.show(ui.ctx(), |menu| {
+                let _ = menu.add(
+                    MenuItem::new("Edit")
+                        .icon(beau::icons::PENCIL)
+                        .shortcut("Enter"),
+                );
+                let _ = menu.add(
+                    MenuItem::new("Duplicate")
+                        .icon(beau::icons::COPY)
+                        .shortcut("Cmd+D"),
+                );
+                let _ = menu.add(MenuItem::new("Show completed").checked(true));
+                menu.separator();
+                menu.label("Move to");
+                let _ = menu.add(MenuItem::new("Archive").icon(beau::icons::ARCHIVE));
+                menu.separator();
+                let _ = menu.add(
+                    MenuItem::new("Delete")
+                        .icon(beau::icons::TRASH_2)
+                        .shortcut("Del")
+                        .destructive(),
+                );
             });
         },
         |_| {},

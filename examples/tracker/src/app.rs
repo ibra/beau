@@ -5,7 +5,9 @@ use eframe::egui::{
 use beau::behavior::ListNav;
 use beau::motion::PresenceList;
 use beau::tokens::TextRole;
-use beau::{Button, Card, Checkbox, Dialog, Select, Size, Switch, TextInput, Tooltip, icons};
+use beau::{
+    Button, Card, Checkbox, Dialog, Menu, MenuItem, Select, Size, Switch, TextInput, Tooltip, icons,
+};
 
 use crate::Options;
 use crate::data::{self, Filter, Project, Status, Task};
@@ -21,6 +23,8 @@ pub struct TrackerApp {
     selected: Option<u32>,
     /// Give this task's row keyboard focus when it is next shown.
     focus_task: Option<u32>,
+    /// Open this task's context menu when its row is next shown.
+    menu_task: Option<u32>,
     /// Tasks that just changed status: each stays in its old group for a
     /// moment, so the new status shows before the row leaves.
     lingering: Vec<Linger>,
@@ -56,6 +60,8 @@ impl TrackerApp {
             project: None,
             selected: None,
             focus_task: None,
+            // The second row of the Active view.
+            menu_task: opts.menu.then_some(38),
             lingering: Vec::new(),
             deleted: Vec::new(),
             stock: None,
@@ -106,8 +112,10 @@ impl TrackerApp {
     }
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
-        // A focused row or button doesn't type, so shortcuts stay live.
-        if ctx.text_edit_focused() || self.dialog_open {
+        // A focused row or button doesn't type, so shortcuts stay live. Not
+        // while a menu or popover is open: typing there jumps to an item.
+        let modal = ctx.memory(|m| m.top_modal_layer().is_some());
+        if ctx.text_edit_focused() || self.dialog_open || modal {
             return;
         }
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::N)) {
@@ -405,6 +413,7 @@ impl TrackerApp {
                     nav: &mut nav,
                     projects: &self.projects,
                     focus: self.focus_task.take(),
+                    open_menu: self.menu_task.take(),
                     actions: &mut actions,
                     selected: &mut selected,
                 };
@@ -654,6 +663,8 @@ struct RowCx<'a> {
     projects: &'a [Project],
     /// The task to give keyboard focus.
     focus: Option<u32>,
+    /// The task whose context menu to open.
+    open_menu: Option<u32>,
     actions: &'a mut Vec<Action>,
     /// Set to the task whose row has focus.
     selected: &'a mut Option<u32>,
@@ -687,6 +698,44 @@ fn group_header(ui: &mut Ui, status: Status, count: usize) {
         n,
         c.text_subtle,
     );
+}
+
+/// The row's context menu: right-click, or the Menu key or Shift+F10 on
+/// the focused row.
+fn row_menu(row: &egui::Response, task: &Task, cx: &mut RowCx<'_>) {
+    let number = task.number;
+    let done = task.status == Status::Done;
+    if cx.open_menu == Some(number) {
+        let at = egui::pos2(row.rect.left() + 360.0, row.rect.center().y + 6.0);
+        Menu::open_context_at(row, at);
+    }
+    Menu::context(row).show(&row.ctx, |menu| {
+        if menu
+            .add(MenuItem::new("Edit").icon(icons::PENCIL).shortcut("Enter"))
+            .clicked()
+        {
+            cx.actions.push(Action::Edit(number));
+        }
+        let (label, icon) = if done {
+            ("Reopen", icons::CIRCLE)
+        } else {
+            ("Mark done", icons::CIRCLE_CHECK)
+        };
+        if menu
+            .add(MenuItem::new(label).icon(icon).shortcut("Space"))
+            .clicked()
+        {
+            cx.actions.push(Action::Toggle(number));
+        }
+        menu.separator();
+        let delete = MenuItem::new("Delete")
+            .icon(icons::TRASH_2)
+            .shortcut("Del")
+            .destructive();
+        if menu.add(delete).clicked() {
+            cx.actions.push(Action::Delete(number));
+        }
+    });
 }
 
 /// A task row. `live` is false while the row animates out.
@@ -724,12 +773,18 @@ fn task_row(ui: &mut Ui, task: &Task, live: bool, cx: &mut RowCx<'_>) {
     if response.double_clicked() {
         cx.actions.push(Action::Edit(number));
     }
+    if live {
+        row_menu(&response, task, cx);
+    }
 
     // The pointer is over the row, even while it is on one of its controls.
     let inside = live && ui.rect_contains_pointer(rect);
     let ctx = ui.ctx().clone();
     let hover = beau::motion::toggle(&ctx, response.id.with("hover"), inside, t.motion.fast);
-    let select = beau::motion::toggle(&ctx, response.id.with("focus"), focused, t.motion.fast);
+    // The row stays selected while its menu is open, so it's clear what the
+    // menu acts on.
+    let selected = focused || (live && Menu::context_open(&response));
+    let select = beau::motion::toggle(&ctx, response.id.with("focus"), selected, t.motion.fast);
     let actions = beau::motion::toggle(
         &ctx,
         response.id.with("actions"),
