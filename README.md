@@ -54,10 +54,10 @@ designed together.
 ## Installation
 
 beau is on [crates.io](https://crates.io/crates/beau). It builds on egui
-0.37:
+0.38:
 
 ```sh
-cargo add beau egui@0.37
+cargo add beau egui@0.38
 ```
 
 ## Usage

@@ -140,7 +140,7 @@ impl Theme {
         v.faint_bg_color = c.surface_hover;
         v.extreme_bg_color = c.surface_raised;
         v.text_edit_bg_color = Some(c.surface_raised);
-        v.code_bg_color = c.surface_hover;
+        v.code.bg_color = c.surface_hover;
         v.warn_fg_color = c.text;
         v.error_fg_color = c.danger_text;
         v.panel_fill = c.surface;
@@ -157,7 +157,8 @@ impl Theme {
         v.window_highlight_topmost = false;
         v.collapsing_header_frame = false;
         v.indent_has_left_vline = false;
-        v.striped = false;
+        v.grid.striped = false;
+        v.table.striped = false;
         v.handle_shape = egui::style::HandleShape::Circle;
         v.slider_trailing_fill = true;
         v.interact_cursor = None;
