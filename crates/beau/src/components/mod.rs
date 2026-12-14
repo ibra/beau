@@ -16,6 +16,7 @@ mod popover;
 mod select;
 mod slider;
 mod switch;
+mod tabs;
 mod text_input;
 mod tooltip;
 
@@ -30,5 +31,6 @@ pub use popover::{Popover, PopoverResponse};
 pub use select::Select;
 pub use slider::Slider;
 pub use switch::Switch;
+pub use tabs::Tabs;
 pub use text_input::TextInput;
 pub use tooltip::Tooltip;

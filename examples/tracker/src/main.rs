@@ -1,6 +1,6 @@
 //! beau reference app: a small task tracker in the spirit of Linear.
 //!
-//! Native: `cargo run -p tracker [-- --dark] [--dialog] [--menu] [--empty] [--stock [--no-beau]] [--screenshot out.png]`
+//! Native: `cargo run -p tracker [-- --dark] [--dialog] [--menu] [--group priority|project] [--empty] [--stock [--no-beau]] [--screenshot out.png]`
 //! Web:    `trunk serve` from this directory.
 
 mod app;
@@ -19,6 +19,8 @@ pub struct Options {
     pub dialog: bool,
     /// Open a task row's context menu at startup.
     pub menu: bool,
+    /// Group the list by this at startup.
+    pub group: data::GroupBy,
     /// Start with no tasks (shows the empty state).
     pub empty: bool,
     /// Show the stock-widgets page: stock egui widgets next to beau components.
@@ -40,6 +42,13 @@ fn main() -> eframe::Result {
             "--dark" => opts.dark = true,
             "--dialog" => opts.dialog = true,
             "--menu" => opts.menu = true,
+            "--group" => {
+                opts.group = match args.next().as_deref() {
+                    Some("priority") => data::GroupBy::Priority,
+                    Some("project") => data::GroupBy::Project,
+                    _ => data::GroupBy::Status,
+                }
+            }
             "--empty" => opts.empty = true,
             "--stock" => opts.stock = true,
             "--no-beau" => opts.no_beau = true,

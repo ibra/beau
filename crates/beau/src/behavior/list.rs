@@ -85,12 +85,13 @@ struct NavState {
     typed_at: f64,
 }
 
-/// Keyboard navigation for a vertical list: one tab stop, arrow keys inside.
+/// Keyboard navigation for a list: one tab stop, arrow keys inside.
 ///
 /// The list takes a single place in the Tab order (*roving focus*): Tab
 /// enters at the item that last had focus, and Tab again leaves the list.
 /// Inside, Up and Down move focus between items, Home and End jump to the
-/// ends, and the focused item scrolls into view. Clicking an item focuses
+/// ends, and the focused item scrolls into view. A [`ListNav::horizontal`]
+/// list, such as a row of tabs, uses Left and Right instead. Clicking an item focuses
 /// it. Enter and Space activate the focused item the way egui activates any
 /// focused widget: its [`Response::clicked`] is true.
 ///
@@ -135,6 +136,7 @@ pub struct ListNav {
     wrap: bool,
     idle_keys: bool,
     typeahead: bool,
+    horizontal: bool,
     roles: (Role, Role),
     state: NavState,
     /// Each reported item's type-ahead text, in order.
@@ -156,6 +158,7 @@ impl ListNav {
             wrap: false,
             idle_keys: false,
             typeahead: false,
+            horizontal: false,
             roles: (Role::ListBox, Role::ListBoxOption),
             // A tab stop that is no longer shown falls back to the first item.
             current: state.current.filter(|c| state.keys.contains(c)),
@@ -186,6 +189,20 @@ impl ListNav {
     /// when reported with [`ListNav::item_text`]. Off by default.
     pub fn typeahead(mut self, typeahead: bool) -> Self {
         self.typeahead = typeahead;
+        self
+    }
+
+    /// Lay the list out in a row: Left and Right move instead of Up and
+    /// Down. Off by default.
+    pub fn horizontal(mut self, horizontal: bool) -> Self {
+        self.horizontal = horizontal;
+        self
+    }
+
+    /// Make `key` the tab stop, instead of the item that last had focus,
+    /// e.g. the selected tab of a tab list.
+    pub fn tab_stop(mut self, key: impl AsIdSalt) -> Self {
+        self.current = Some(self.id.with(key));
         self
     }
 
@@ -252,16 +269,19 @@ impl ListNav {
         if focused {
             self.focused = Some(self.items.len());
             self.current = Some(key);
-            // Keep egui from moving focus spatially on Up and Down.
-            ui.memory_mut(|m| {
-                m.set_focus_lock_filter(
-                    response.id,
-                    EventFilter {
-                        vertical_arrows: true,
-                        ..Default::default()
-                    },
-                );
-            });
+            // Keep egui from moving focus spatially with the arrows.
+            let filter = if self.horizontal {
+                EventFilter {
+                    horizontal_arrows: true,
+                    ..Default::default()
+                }
+            } else {
+                EventFilter {
+                    vertical_arrows: true,
+                    ..Default::default()
+                }
+            };
+            ui.memory_mut(|m| m.set_focus_lock_filter(response.id, filter));
             if response.gained_focus() {
                 response.scroll_to_me(None);
             }
@@ -295,12 +315,17 @@ impl ListNav {
         let idle = self.idle_keys
             && ui.is_enabled()
             && ui.memory(|m| m.focused().is_none() && m.allows_interaction(ui.layer_id()));
+        let (next, previous) = if self.horizontal {
+            (Key::ArrowRight, Key::ArrowLeft)
+        } else {
+            (Key::ArrowDown, Key::ArrowUp)
+        };
         let step = (self.focused.is_some() || idle)
             .then(|| {
                 ui.input_mut(|i| {
                     [
-                        (Key::ArrowDown, Step::Next),
-                        (Key::ArrowUp, Step::Previous),
+                        (next, Step::Next),
+                        (previous, Step::Previous),
                         (Key::Home, Step::First),
                         (Key::End, Step::Last),
                     ]
@@ -411,6 +436,15 @@ mod tests {
     /// Run one pass over a list of `n` rows; returns the focused row and
     /// how many rows were focusable.
     fn pass(ctx: &Context, n: usize, keys: &[Key]) -> (Option<usize>, usize) {
+        pass_with(ctx, n, keys, false)
+    }
+
+    fn pass_with(
+        ctx: &Context,
+        n: usize,
+        keys: &[Key],
+        horizontal: bool,
+    ) -> (Option<usize>, usize) {
         let events = keys
             .iter()
             .map(|&key| Event::Key {
@@ -428,7 +462,9 @@ mod tests {
         let mut focused = None;
         let mut stops = 0;
         let mut out = ctx.run_ui(input, |ui| {
-            let mut nav = ListNav::new(ui.ctx(), Id::unique("test.list")).idle_keys(true);
+            let mut nav = ListNav::new(ui.ctx(), Id::unique("test.list"))
+                .idle_keys(true)
+                .horizontal(horizontal);
             for i in 0..n {
                 let sense = nav.sense(i);
                 stops += usize::from(sense.is_focusable());
@@ -439,7 +475,9 @@ mod tests {
         });
         out.textures_delta.clear();
         let mut out = ctx.run_ui(RawInput::default(), |ui| {
-            let mut nav = ListNav::new(ui.ctx(), Id::unique("test.list")).idle_keys(true);
+            let mut nav = ListNav::new(ui.ctx(), Id::unique("test.list"))
+                .idle_keys(true)
+                .horizontal(horizontal);
             stops = 0;
             for i in 0..n {
                 let sense = nav.sense(i);
@@ -469,5 +507,15 @@ mod tests {
         // The focused row is removed: the stop falls back to the first row.
         assert_eq!(pass(&ctx, 0, &[]), (None, 0));
         assert_eq!(pass(&ctx, 4, &[]).1, 1);
+    }
+
+    #[test]
+    fn horizontal_lists_use_left_and_right() {
+        let ctx = Context::default();
+        assert_eq!(pass_with(&ctx, 3, &[Key::ArrowRight], true).0, Some(0));
+        assert_eq!(pass_with(&ctx, 3, &[Key::ArrowRight], true).0, Some(1));
+        assert_eq!(pass_with(&ctx, 3, &[Key::ArrowDown], true).0, Some(1));
+        assert_eq!(pass_with(&ctx, 3, &[Key::ArrowLeft], true).0, Some(0));
+        assert_eq!(pass_with(&ctx, 3, &[Key::End], true).0, Some(2));
     }
 }

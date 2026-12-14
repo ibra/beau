@@ -25,7 +25,7 @@ impl Status {
 }
 
 /// Task priority.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Priority {
     None,
     Low,
@@ -107,6 +107,72 @@ impl Filter {
             Self::Active => matches!(task.status, Status::Todo | Status::InProgress),
             Self::Backlog => task.status == Status::Backlog,
             Self::Done => task.status == Status::Done,
+        }
+    }
+}
+
+/// How the task list is grouped.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum GroupBy {
+    #[default]
+    Status,
+    Priority,
+    Project,
+}
+
+/// One group of the task list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Group {
+    Status(Status),
+    Priority(Priority),
+    Project(usize),
+}
+
+impl Group {
+    /// The groups for `by`, top to bottom.
+    pub fn all(by: GroupBy, projects: usize) -> Vec<Self> {
+        match by {
+            GroupBy::Status => Status::ALL.into_iter().map(Self::Status).collect(),
+            GroupBy::Priority => [
+                Priority::Urgent,
+                Priority::High,
+                Priority::Medium,
+                Priority::Low,
+                Priority::None,
+            ]
+            .into_iter()
+            .map(Self::Priority)
+            .collect(),
+            GroupBy::Project => (0..projects).map(Self::Project).collect(),
+        }
+    }
+
+    /// The group `task` belongs to under `by`.
+    pub fn of(task: &Task, by: GroupBy) -> Self {
+        match by {
+            GroupBy::Status => Self::Status(task.status),
+            GroupBy::Priority => Self::Priority(task.priority),
+            GroupBy::Project => Self::Project(task.project),
+        }
+    }
+
+    pub fn by(self) -> GroupBy {
+        match self {
+            Self::Status(_) => GroupBy::Status,
+            Self::Priority(_) => GroupBy::Priority,
+            Self::Project(_) => GroupBy::Project,
+        }
+    }
+
+    pub fn label(self, projects: &[Project]) -> &'static str {
+        match self {
+            Self::Status(status) => status.label(),
+            Self::Priority(Priority::Urgent) => "Urgent",
+            Self::Priority(Priority::High) => "High",
+            Self::Priority(Priority::Medium) => "Medium",
+            Self::Priority(Priority::Low) => "Low",
+            Self::Priority(Priority::None) => "No priority",
+            Self::Project(i) => projects[i].name,
         }
     }
 }

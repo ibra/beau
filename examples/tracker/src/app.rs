@@ -6,17 +6,20 @@ use beau::behavior::ListNav;
 use beau::motion::PresenceList;
 use beau::tokens::TextRole;
 use beau::{
-    Button, Card, Checkbox, Dialog, Menu, MenuItem, Select, Size, Switch, TextInput, Tooltip, icons,
+    Button, Card, Checkbox, Dialog, Menu, MenuItem, Select, Size, Switch, Tabs, TextInput, Tooltip,
+    icons,
 };
 
 use crate::Options;
-use crate::data::{self, Filter, Project, Status, Task};
+use crate::data::{self, Filter, Group, GroupBy, Project, Status, Task};
 use crate::glyphs;
 
 pub struct TrackerApp {
     tasks: Vec<Task>,
     projects: Vec<Project>,
     filter: Filter,
+    /// How the list is grouped.
+    group_by: GroupBy,
     /// The project the list is narrowed to, combined with `filter`.
     project: Option<usize>,
     /// The task whose row has keyboard focus.
@@ -57,6 +60,7 @@ impl TrackerApp {
             },
             projects: data::projects(),
             filter: Filter::Active,
+            group_by: opts.group,
             project: None,
             selected: None,
             focus_task: None,
@@ -139,21 +143,27 @@ impl TrackerApp {
     /// The rows of the list, top to bottom: a header per status, then its tasks.
     fn rows(&self) -> Vec<Row> {
         let mut rows = Vec::new();
-        for status in Status::ALL {
+        let by = self.group_by;
+        for group in Group::all(by, self.projects.len()) {
             let tasks: Vec<&Task> = self
                 .tasks
                 .iter()
-                .filter(
-                    |task| match self.lingering.iter().find(|l| l.number == task.number) {
-                        Some(linger) => linger.group == status,
-                        None => task.status == status && self.in_view(task),
-                    },
-                )
+                .filter(|task| {
+                    // A lingering row stays in the group it was shown in.
+                    let linger = self
+                        .lingering
+                        .iter()
+                        .find(|l| l.number == task.number && l.group.by() == by);
+                    match linger {
+                        Some(linger) => linger.group == group,
+                        None => Group::of(task, by) == group && self.in_view(task),
+                    }
+                })
                 .collect();
             if tasks.is_empty() {
                 continue;
             }
-            rows.push(Row::Header(status, tasks.len()));
+            rows.push(Row::Header(group, tasks.len()));
             rows.extend(tasks.into_iter().cloned().map(Row::Task));
         }
         rows
@@ -188,8 +198,8 @@ impl TrackerApp {
         let Some(task) = self.tasks.iter_mut().find(|t| t.number == number) else {
             return;
         };
-        let old = task.status;
-        task.status = if old == Status::Done {
+        let old = Group::of(task, self.group_by);
+        task.status = if task.status == Status::Done {
             Status::Todo
         } else {
             Status::Done
@@ -389,6 +399,13 @@ impl TrackerApp {
                         {
                             self.open_new_task();
                         }
+                        ui.add_space(t.space.md);
+                        ui.add(
+                            Tabs::new("group_by", &mut self.group_by)
+                                .tab(GroupBy::Status, "Status")
+                                .tab(GroupBy::Priority, "Priority")
+                                .tab(GroupBy::Project, "Project"),
+                        );
                     });
                 });
             });
@@ -419,12 +436,14 @@ impl TrackerApp {
                 };
                 // One list per view: switching the filter swaps the rows
                 // without animating the difference.
-                PresenceList::new(("tasks", self.filter, self.project)).show(
+                PresenceList::new(("tasks", self.filter, self.project, self.group_by)).show(
                     ui,
                     rows,
                     Row::key,
                     |ui, row, presence| match row {
-                        Row::Header(status, count) => group_header(ui, *status, *count),
+                        Row::Header(group, count) => {
+                            group_header(ui, group.label(&self.projects), *count);
+                        }
                         Row::Task(task) => task_row(ui, task, presence.is_interactive(), &mut cx),
                     },
                 );
@@ -624,27 +643,27 @@ const LINGER_SECONDS: f64 = 0.35;
 /// A task shown in the group it just left.
 struct Linger {
     number: u32,
-    group: Status,
+    group: Group,
     until: f64,
 }
 
 /// One row of the task list.
 #[derive(Clone)]
 enum Row {
-    Header(Status, usize),
+    Header(Group, usize),
     Task(Task),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum RowKey {
-    Header(Status),
+    Header(Group),
     Task(u32),
 }
 
 impl Row {
     fn key(&self) -> RowKey {
         match self {
-            Self::Header(status, _) => RowKey::Header(*status),
+            Self::Header(group, _) => RowKey::Header(*group),
             Self::Task(task) => RowKey::Task(task.number),
         }
     }
@@ -679,7 +698,7 @@ fn section_label(ui: &mut Ui, text: &str) {
         });
 }
 
-fn group_header(ui: &mut Ui, status: Status, count: usize) {
+fn group_header(ui: &mut Ui, label: &str, count: usize) {
     let t = beau::theme(ui);
     let c = &t.colors;
     // Plain label: structure from rhythm (space above), not from bands or lines.
@@ -689,7 +708,7 @@ fn group_header(ui: &mut Ui, status: Status, count: usize) {
     // No status glyph: each row already shows one, and a second copy in
     // another column read as misaligned.
     let x = rect.left() + 24.0;
-    let label = p.layout_no_wrap(status.label().into(), t.font(TextRole::BodyStrong), c.text);
+    let label = p.layout_no_wrap(label.into(), t.font(TextRole::BodyStrong), c.text);
     let w = label.size().x;
     p.galley(egui::pos2(x, cy - label.size().y / 2.0), label, c.text);
     let n = p.layout_no_wrap(count.to_string(), t.font(TextRole::Body), c.text_subtle);

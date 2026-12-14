@@ -10,7 +10,7 @@
 //! diff in git. See CONTRIBUTING.md › Snapshot tests.
 
 use beau::{
-    Button, Card, Dialog, Menu, MenuItem, Popover, Select, Size, TextInput, Tooltip,
+    Button, Card, Dialog, Menu, MenuItem, Popover, Select, Size, Tabs, TextInput, Tooltip,
     components::Kbd, tokens::TextRole,
 };
 use egui::{Color32, Theme, Ui, Vec2, accesskit::Role, vec2};
@@ -664,6 +664,24 @@ fn menu() {
                         .destructive(),
                 );
             });
+        },
+        |_| {},
+    );
+}
+
+#[test]
+fn tabs() {
+    snapshot_both(
+        "tabs",
+        None,
+        |ui| {
+            let mut view = 1;
+            ui.add(
+                Tabs::new("view", &mut view)
+                    .tab(0, "All")
+                    .tab(1, "Active")
+                    .tab(2, "Done"),
+            );
         },
         |_| {},
     );
