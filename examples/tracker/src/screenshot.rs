@@ -54,9 +54,9 @@ impl ScreenshotJob {
 }
 
 fn save_png(path: &std::path::Path, image: &ColorImage) -> image::ImageResult<()> {
-    let [w, h] = image.size;
+    let [w, h] = image.resolution();
     let bytes: Vec<u8> = image
-        .pixels
+        .pixels()
         .iter()
         .flat_map(|c| c.to_srgba_unmultiplied())
         .collect();
