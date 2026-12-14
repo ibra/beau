@@ -33,7 +33,7 @@ pub mod typography;
 
 pub use components::{
     Button, Card, Checkbox, Dialog, Icon, Menu, MenuItem, Popover, Select, Size, Slider, Switch,
-    TextInput, Tooltip, Variant,
+    Tabs, TextInput, Tooltip, Variant,
 };
 pub use tokens::{Mode, Theme, mode, set_preference, set_theme, theme};
 

@@ -95,6 +95,13 @@ Large sizes use Inter's *display* optical size, which gives tighter, sharper hea
 - **Separators:** a physical-pixel hairline with 4pt above and below. **Group labels:** 12px medium `text_subtle`, 24pt tall.
 - **Keyboard:** the first item has focus on open. Up, Down, Home and End move and wrap; typing jumps to the next item that starts with what was typed (repeating a letter cycles); Enter or Space activates and closes; Escape closes. Focus returns to the trigger, which stays highlighted while its menu is open.
 
+### Tabs
+- **Track:** a segmented row 28pt tall on a `bg` track at `radius.md`, so it reads as recessed into `surface`. Each tab is its label in 13px medium plus 12pt either side.
+- **Indicator:** `surface_overlay` with a hairline and the raised shadow at `radius.sm`, inset 2pt, behind the selected tab. It slides and resizes on the `base` spring, measured from the row so moving the row never animates it; it does not animate on first show, and snaps with reduced motion. Never the accent: the indicator is tone, not colour.
+- **Labels:** the selected tab in `text`, others in `text_muted`; hover raises a label to `text` on the `fast` spring.
+- **Keyboard:** one tab stop, on the selected tab. Left and Right select the previous and next tab (no wrap), Home and End the ends: focus and selection move together. **Focus:** the standard ring around the indicator. Roles are `TabList` and `Tab`.
+- **Use:** switching views of the same content (the tracker groups its list with it). Not for choosing a value in a form: that is a Select.
+
 ### Select
 - **Trigger:** a 28pt field like `TextInput`: `surface_raised`, a 1pt `border_strong` outline, `radius.md`, the value in 13px body text (placeholder in `text_subtle`), a muted dot or icon before it, and up/down chevrons at the end. It fills the width by default and takes a label above. Hover and open add the hover wash; keyboard focus shows the standard ring.
 - **List:** a popover at least as wide as the trigger, 4pt padding, 28pt rows inset by 6pt, so the dots, labels and the trailing check line up with the trigger's. The chosen option has a trailing check. A single highlight (`surface_hover` at `radius.sm`) follows both the pointer and the keys; the chosen option has it when the list opens. Long lists scroll after 9½ rows.

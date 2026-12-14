@@ -486,3 +486,87 @@ fn menu_is_keyboard_operable_end_to_end() {
     assert_eq!(harness.state(), "Delete");
     assert_eq!(focused(&harness), "Row");
 }
+
+/// Tabs over 0..3 (All, Active, Done), starting at Active.
+fn tabs_harness() -> Harness<'static, u32> {
+    let mut harness = Harness::builder()
+        .with_max_steps(64)
+        .with_context_setup(beau::install)
+        .build_ui_state(
+            |ui, view: &mut u32| {
+                let _ = ui.button("Before");
+                ui.add(
+                    beau::Tabs::new("view", view)
+                        .tab(0, "All")
+                        .tab(1, "Active")
+                        .tab(2, "Done"),
+                );
+            },
+            1,
+        );
+    harness.run();
+    harness
+}
+
+#[test]
+fn tabs_select_with_the_pointer_and_report_roles() {
+    let mut harness = tabs_harness();
+    let done = harness.get_by_label("Done");
+    assert_eq!(done.accesskit_node().role(), egui::accesskit::Role::Tab);
+    assert!(!done.accesskit_node().is_selected().unwrap_or(false));
+    assert!(
+        harness
+            .get_by_label("Active")
+            .accesskit_node()
+            .is_selected()
+            .unwrap_or(false)
+    );
+    assert!(
+        harness
+            .query_by(|n| n.role() == egui::accesskit::Role::TabList)
+            .is_some()
+    );
+
+    harness.get_by_label("Done").click();
+    harness.run();
+    assert_eq!(*harness.state(), 2);
+    assert!(
+        harness
+            .get_by_label("Done")
+            .accesskit_node()
+            .is_selected()
+            .unwrap_or(false)
+    );
+}
+
+#[test]
+fn tabs_are_one_tab_stop_with_arrow_keys() {
+    let mut harness = tabs_harness();
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert_eq!(
+        focused_label(&harness),
+        "Active",
+        "Tab enters at the selected tab"
+    );
+
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    assert_eq!(focused_label(&harness), "Done");
+    assert_eq!(*harness.state(), 2, "focus selects");
+    harness.key_press(Key::Home);
+    harness.run();
+    assert_eq!(*harness.state(), 0);
+    harness.key_press(Key::ArrowLeft);
+    harness.run();
+    assert_eq!(*harness.state(), 0, "no wrap");
+    harness.key_press(Key::End);
+    harness.run();
+    assert_eq!(*harness.state(), 2);
+
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert_ne!(focused_label(&harness), "All", "Tab leaves the row");
+}
