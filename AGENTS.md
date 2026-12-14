@@ -71,7 +71,7 @@ cargo run -p tracker -- --screenshot out.png [--dark] [--dialog] [--empty] [--st
 - Taste and product decisions belong to the maintainer. When a change involves
   one, propose options and ask rather than choosing silently.
 
-## egui 0.37 notes
+## egui 0.38 notes
 
 APIs that differ from older egui versions:
 
@@ -85,7 +85,11 @@ APIs that differ from older egui versions:
 - Styles are per theme: `ctx.style_mut_of(theme, …)`; `Context::style` is
   `global_style`.
 - Variable fonts: `FontTweak { coords: VariationCoords::new([(b"wght", 500.0)]), .. }`.
-- Screenshots: `ctx.request_screenshot(|image| …)`.
+- Screenshots: `ctx.request_screenshot(|image| …)`. `ColorImage` fields are
+  private: use `image.resolution()` and `image.pixels()`.
 - Accessibility roles are `egui::accesskit::Role`.
 - A new `Area` runs an invisible sizing pass first; focus requests made during
   it are dropped (check `ui.is_sizing_pass()`).
+- `Visuals::code_bg_color` is `Visuals::code.bg_color` (a `CodeVisuals`), and
+  `Visuals::striped` is split into `visuals.grid.striped` and
+  `visuals.table.striped`.

@@ -36,4 +36,4 @@ body:
     id: egui
     attributes:
       label: egui / eframe version
-      placeholder: "0.37.0"
+      placeholder: "0.38.0"
